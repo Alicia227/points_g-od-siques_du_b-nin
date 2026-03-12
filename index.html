@@ -1,0 +1,1701 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Réseau Géodésique National du Bénin</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v8.2.0/ol.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cambria:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        #map {
+            width: 100%;
+            height: 100vh;
+        }
+        
+        /* Header avec titre centré - Bleu marine */
+        .header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 50%, #1e40af 100%);
+            color: white;
+            padding: 12px 20px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .header-left {
+            width: 100px;
+        }
+        .header-center {
+            flex: 1;
+            text-align: center;
+        }
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: bold;
+            letter-spacing: 1px;
+            margin: 0;
+        }
+        .header p {
+            font-size: 0.8rem;
+            color: #bfdbfe;
+            margin-top: 2px;
+        }
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        /* Search box */
+        .search-box {
+            position: relative;
+            width: 220px;
+        }
+        .search-box input {
+            width: 100%;
+            padding: 10px 12px 10px 38px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.15);
+            color: white;
+            font-size: 0.9rem;
+        }
+        .search-box input::placeholder {
+            color: #bfdbfe;
+        }
+        .search-box input:focus {
+            outline: none;
+            background: rgba(255,255,255,0.25);
+        }
+        .search-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #bfdbfe;
+            font-size: 1rem;
+        }
+        .search-results {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+            max-height: 300px;
+            overflow-y: auto;
+            display: none;
+            margin-top: 5px;
+            z-index: 10000;
+        }
+        .search-results.active {
+            display: block;
+        }
+        .search-item {
+            padding: 12px 15px;
+            cursor: pointer;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #1e3a5f;
+        }
+        .search-item:hover {
+            background: #f0f9ff;
+        }
+        .search-item .borne-icon {
+            color: #f59e0b;
+            font-size: 1.2rem;
+        }
+        .search-item-info {
+            flex: 1;
+        }
+        .search-item-name {
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+        .search-item-coords {
+            font-size: 0.75rem;
+            color: #64748b;
+        }
+        
+        /* Action buttons */
+        .action-btn {
+            background: rgba(255,255,255,0.15);
+            border: none;
+            color: white;
+            padding: 10px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .action-btn:hover {
+            background: rgba(255,255,255,0.25);
+        }
+        
+        /* Dropdown */
+        .dropdown {
+            position: relative;
+        }
+        .dropdown-content {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+            min-width: 200px;
+            display: none;
+            margin-top: 5px;
+            overflow: hidden;
+            z-index: 10000;
+        }
+        .dropdown-content.active {
+            display: block;
+        }
+        .dropdown-item {
+            padding: 12px 15px;
+            cursor: pointer;
+            color: #1e3a5f;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.9rem;
+            transition: background 0.2s;
+        }
+        .dropdown-item:hover {
+            background: #f0f9ff;
+        }
+        .dropdown-header {
+            padding: 10px 15px;
+            background: #f8fafc;
+            font-weight: 600;
+            color: #1e3a5f;
+            font-size: 0.8rem;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        /* Layer Panel - Hidden by default */
+        .layer-panel {
+            position: absolute;
+            top: 75px;
+            left: 15px;
+            z-index: 1000;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 25px rgba(0,0,0,0.15);
+            padding: 0;
+            width: 280px;
+            display: none;
+            overflow: hidden;
+        }
+        .layer-panel.active {
+            display: block;
+            animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(-20px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .layer-panel-header {
+            background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+            color: white;
+            padding: 12px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .layer-panel-header h3 {
+            font-size: 0.95rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .layer-panel-body {
+            padding: 15px;
+        }
+        .close-panel {
+            background: none;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-size: 1.2rem;
+            padding: 0;
+        }
+        
+        .section-title {
+            font-size: 0.7rem;
+            color: #64748b;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+            margin-top: 15px;
+        }
+        .section-title:first-child {
+            margin-top: 0;
+        }
+        
+        .basemap-toggle {
+            display: flex;
+            gap: 8px;
+        }
+        .basemap-btn {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #e2e8f0;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        .basemap-btn.active {
+            background: #1e3a5f;
+            color: white;
+            border-color: #1e3a5f;
+        }
+        .basemap-btn:hover:not(.active) {
+            border-color: #1e3a5f;
+        }
+        
+        .layer-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+        }
+        .layer-item label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.9rem;
+            color: #1e3a5f;
+        }
+        .color-dot {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #f59e0b;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        /* Switch toggle */
+        .switch {
+            position: relative;
+            width: 44px;
+            height: 24px;
+        }
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider-toggle {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #cbd5e1;
+            transition: .3s;
+            border-radius: 24px;
+        }
+        .slider-toggle:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        input:checked + .slider-toggle {
+            background-color: #1e3a5f;
+        }
+        input:checked + .slider-toggle:before {
+            transform: translateX(20px);
+        }
+        
+        /* Show panel button */
+        .show-panel-btn {
+            position: absolute;
+            top: 75px;
+            left: 15px;
+            z-index: 999;
+            background: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: all 0.2s;
+        }
+        .show-panel-btn:hover {
+            background: #f1f5f9;
+        }
+        .show-panel-btn.hidden {
+            display: none;
+        }
+        
+        /* Navigation Controls */
+        .nav-controls {
+            position: absolute;
+            top: 75px;
+            right: 15px;
+            z-index: 1000;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            overflow: hidden;
+        }
+        .nav-btn {
+            display: block;
+            width: 42px;
+            height: 42px;
+            border: none;
+            background: white;
+            cursor: pointer;
+            font-size: 1.3rem;
+            color: #1e3a5f;
+            transition: background 0.2s;
+        }
+        .nav-btn:hover {
+            background: #f1f5f9;
+        }
+        .nav-divider {
+            height: 1px;
+            background: #e2e8f0;
+        }
+        
+        /* Location button */
+        .location-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 42px;
+            height: 42px;
+            border: none;
+            background: white;
+            cursor: pointer;
+            font-size: 1.3rem;
+            color: #1e3a5f;
+            transition: background 0.2s;
+        }
+        .location-btn:hover {
+            background: #f1f5f9;
+        }
+        .location-btn.active {
+            background: #1e3a5f;
+            color: white;
+        }
+        
+        /* Compass / North Arrow */
+        .compass {
+            position: absolute;
+            bottom: 100px;
+            right: 15px;
+            z-index: 1000;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .compass-n {
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #1e3a5f;
+            margin-bottom: 5px;
+        }
+        .compass-arrow-container {
+            width: 20px;
+            height: 32px;
+            position: relative;
+        }
+        .compass-arrow-north {
+            width: 0;
+            height: 0;
+            border-left: 10px solid transparent;
+            border-right: 10px solid transparent;
+            border-bottom: 20px solid #1e3a5f;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        .compass-arrow-south {
+            width: 0;
+            height: 0;
+            border-left: 10px solid transparent;
+            border-right: 10px solid transparent;
+            border-top: 12px solid #94a3b8;
+            position: absolute;
+            bottom: 0;
+            left: 0;
+        }
+        
+        /* Coordinates Display */
+        .coords-display {
+            position: absolute;
+            bottom: 60px;
+            left: 15px;
+            z-index: 1000;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            padding: 10px 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .coords-display span {
+            font-family: monospace;
+            font-size: 0.85rem;
+            color: #1e3a5f;
+        }
+        .coords-icon {
+            color: #1e3a5f;
+        }
+        
+        /* Projection Display - Dynamique */
+        .projection-display {
+            position: absolute;
+            bottom: 60px;
+            left: 280px;
+            z-index: 1000;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            padding: 10px 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .projection-display span {
+            font-size: 0.8rem;
+            color: #1e3a5f;
+        }
+        
+        /* Info Panel */
+        .info-panel {
+            position: absolute;
+            bottom: 60px;
+            right: 15px;
+            z-index: 1000;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 25px rgba(0,0,0,0.15);
+            width: 320px;
+            display: none;
+            overflow: hidden;
+        }
+        .info-panel.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+        .info-panel.minimized {
+            width: auto;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .info-panel-header {
+            background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+            color: white;
+            padding: 12px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .info-panel-header h3 {
+            font-size: 0.95rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .info-panel-actions {
+            display: flex;
+            gap: 5px;
+        }
+        .info-panel-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            width: 26px;
+            height: 26px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .info-panel-btn:hover {
+            background: rgba(255,255,255,0.3);
+        }
+        .info-panel-body {
+            padding: 15px;
+        }
+        .info-title-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .info-title-row h4 {
+            font-size: 1.2rem;
+            color: #1e3a5f;
+            font-weight: bold;
+        }
+        .badge {
+            background: #f59e0b;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .info-item {
+            background: #f8fafc;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+        .info-item-label {
+            font-size: 0.7rem;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+        .info-item-value {
+            font-family: monospace;
+            font-weight: 600;
+            color: #1e3a5f;
+            font-size: 0.9rem;
+        }
+        
+        /* User Location Panel */
+        .location-panel {
+            position: absolute;
+            bottom: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 25px rgba(0,0,0,0.15);
+            width: 350px;
+            display: none;
+            overflow: hidden;
+        }
+        .location-panel.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+        .location-panel-header {
+            background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+            color: white;
+            padding: 12px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .location-panel-header h3 {
+            font-size: 0.95rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .location-panel-body {
+            padding: 15px;
+        }
+        .location-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .location-accuracy {
+            grid-column: 1 / -1;
+            background: #f0fdf4;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #86efac;
+            text-align: center;
+        }
+        
+        /* Footer */
+        .footer {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            background: #1e3a5f;
+            color: white;
+            padding: 10px 20px;
+            font-size: 0.75rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .footer-left {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .footer-center {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .footer-right {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .footer a {
+            color: #f59e0b;
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+        .footer a:hover {
+            color: #fbbf24;
+            text-decoration: underline;
+        }
+        .footer-divider {
+            color: #3b82f6;
+        }
+        
+        /* Footer logo button */
+        .footer-logo-btn {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+        .footer-logo-btn:hover {
+            background: rgba(255,255,255,0.2);
+        }
+        
+        /* About Modal - Style professionnel avec Cambria */
+        .about-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.6);
+            z-index: 10000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(5px);
+        }
+        .about-modal.active {
+            display: flex;
+        }
+        .about-content {
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+            border-radius: 20px;
+            width: 90%;
+            max-width: 650px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.8);
+        }
+        .about-header {
+            background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 50%, #1e40af 100%);
+            color: white;
+            padding: 35px 30px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .about-header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+            animation: shimmer 3s infinite;
+        }
+        @keyframes shimmer {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(180deg); }
+        }
+        .about-header-content {
+            position: relative;
+            z-index: 1;
+        }
+        .about-avatar {
+            width: 90px;
+            height: 90px;
+            background: linear-gradient(135deg, #f59e0b, #fbbf24);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 15px;
+            font-size: 2.5rem;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+            border: 4px solid rgba(255,255,255,0.3);
+        }
+        .about-header h2 {
+            font-family: 'Cambria', Georgia, serif;
+            font-size: 1.8rem;
+            margin: 0 0 8px 0;
+            letter-spacing: 0.5px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .about-header p {
+            font-family: 'Cambria', Georgia, serif;
+            font-size: 1rem;
+            opacity: 0.95;
+            font-style: italic;
+        }
+        .about-body {
+            padding: 30px;
+        }
+        .about-section {
+            margin-bottom: 25px;
+        }
+        .about-section h3 {
+            font-family: 'Cambria', Georgia, serif;
+            color: #1e3a5f;
+            font-size: 1.15rem;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .about-section p {
+            font-family: 'Cambria', Georgia, serif;
+            color: #475569;
+            font-size: 0.95rem;
+            line-height: 1.7;
+        }
+        .about-contact {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-top: 15px;
+        }
+        .about-contact-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 15px;
+            background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            transition: all 0.3s ease;
+        }
+        .about-contact-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            border-color: #2563eb;
+        }
+        .about-contact-item .icon {
+            font-size: 1.5rem;
+            width: 45px;
+            height: 45px;
+            background: linear-gradient(135deg, #1e3a5f, #2563eb);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .about-contact-item .label {
+            font-family: 'Cambria', Georgia, serif;
+            font-size: 0.7rem;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .about-contact-item .value {
+            font-family: 'Cambria', Georgia, serif;
+            font-size: 0.9rem;
+            color: #1e3a5f;
+            font-weight: 600;
+        }
+        .about-close {
+            display: block;
+            width: calc(100% - 60px);
+            margin: 0 30px 30px;
+            padding: 15px;
+            background: linear-gradient(135deg, #1e3a5f, #2563eb);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+            font-family: 'Cambria', Georgia, serif;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(30, 58, 95, 0.3);
+        }
+        .about-close:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(30, 58, 95, 0.4);
+        }
+        
+        /* Print styles */
+        @media print {
+            .header, .layer-panel, .show-panel-btn, .nav-controls, .compass, 
+            .coords-display, .projection-display, .info-panel, .location-panel, .footer, .about-modal {
+                display: none !important;
+            }
+        }
+        
+        /* Mobile responsive */
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1rem;
+            }
+            .header p {
+                display: none;
+            }
+            .search-box {
+                width: 150px;
+            }
+            .action-btn span {
+                display: none;
+            }
+            .projection-display {
+                display: none;
+            }
+            .footer-center {
+                display: none;
+            }
+            .about-contact {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    
+    <!-- Header avec titre centré -->
+    <header class="header">
+        <div class="header-left">
+            <!-- Bouton menu supprimé -->
+        </div>
+        <div class="header-center">
+            <h1>RÉSEAU GÉODÉSIQUE NATIONAL DU BÉNIN</h1>
+            <p>Portail de Consultation et de Diffusion des Bornes Géodésiques</p>
+        </div>
+        <div class="header-right">
+            <div class="search-box">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="searchInput" placeholder="Rechercher une borne..." oninput="searchBornes()">
+                <div class="search-results" id="searchResults"></div>
+            </div>
+            <div class="dropdown">
+                <button class="action-btn" onclick="toggleDropdown('downloadDropdown')">⬇️ <span>Télécharger</span></button>
+                <div class="dropdown-content" id="downloadDropdown">
+                    <div class="dropdown-header">Télécharger les données</div>
+                    <div class="dropdown-item" onclick="downloadGeoJSON()">📄 Format GeoJSON</div>
+                    <div class="dropdown-item" onclick="downloadCSV()">📊 Format CSV</div>
+                    <div class="dropdown-item" onclick="downloadSHP()">📁 Format Shapefile</div>
+                </div>
+            </div>
+            <button class="action-btn" onclick="printMap()">🖨️ <span>Imprimer</span></button>
+        </div>
+    </header>
+    
+    <!-- Bouton pour afficher le panneau -->
+    <button class="show-panel-btn" id="showPanelBtn" onclick="toggleLayerPanel()" title="Afficher les couches">▶️</button>
+    
+    <!-- Layer Panel -->
+    <div class="layer-panel" id="layerPanel">
+        <div class="layer-panel-header">
+            <h3>🗺️ Couches</h3>
+            <button class="close-panel" onclick="toggleLayerPanel()">✕</button>
+        </div>
+        <div class="layer-panel-body">
+            <div class="section-title">Fond de carte</div>
+            <div class="basemap-toggle">
+                <button class="basemap-btn active" id="osmBtn" onclick="setBasemap('osm')">🗺️ OSM</button>
+                <button class="basemap-btn" id="satBtn" onclick="setBasemap('satellite')">🛰️ Satellite</button>
+            </div>
+            
+            <div class="section-title">Couches de données</div>
+            <div class="layer-item">
+                <label>
+                    <span class="color-dot"></span>
+                    Bornes Géodésiques
+                </label>
+                <label class="switch">
+                    <input type="checkbox" id="layerToggle" checked onchange="toggleLayer()">
+                    <span class="slider-toggle"></span>
+                </label>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Navigation Controls -->
+    <div class="nav-controls">
+        <button class="nav-btn" onclick="zoomIn()" title="Zoom avant">+</button>
+        <div class="nav-divider"></div>
+        <button class="nav-btn" onclick="zoomOut()" title="Zoom arrière">−</button>
+        <div class="nav-divider"></div>
+        <button class="nav-btn" onclick="resetView()" title="Vue initiale">⌂</button>
+        <div class="nav-divider"></div>
+        <button class="location-btn" id="locationBtn" onclick="getUserLocation()" title="Ma position">📍</button>
+    </div>
+    
+    <!-- Compass / North Arrow -->
+    <div class="compass">
+        <span class="compass-n">N</span>
+        <div class="compass-arrow-container">
+            <div class="compass-arrow-north"></div>
+            <div class="compass-arrow-south"></div>
+        </div>
+    </div>
+    
+    <!-- Coordinates Display -->
+    <div class="coords-display">
+        <span class="coords-icon">🎯</span>
+        <span id="coordsValue">9.307700, 2.315800</span>
+    </div>
+    
+    <!-- Projection Display -->
+    <div class="projection-display">
+        <span>🌐</span>
+        <span id="projectionValue">WGS84 - EPSG:4326</span>
+    </div>
+    
+    <!-- Info Panel -->
+    <div class="info-panel" id="infoPanel">
+        <div class="info-panel-header">
+            <h3>📍 Informations</h3>
+            <div class="info-panel-actions">
+                <button class="info-panel-btn" onclick="minimizeInfoPanel()" title="Réduire">−</button>
+                <button class="info-panel-btn" onclick="closeInfoPanel()" title="Fermer">✕</button>
+            </div>
+        </div>
+        <div class="info-panel-body" id="infoPanelBody">
+            <div class="info-title-row">
+                <h4 id="infoTitle">RGB101</h4>
+                <span class="badge" id="infoType">BG1</span>
+            </div>
+            <div class="info-grid" id="infoContent"></div>
+        </div>
+    </div>
+    
+    <!-- User Location Panel -->
+    <div class="location-panel" id="locationPanel">
+        <div class="location-panel-header">
+            <h3>📍 Ma Position</h3>
+            <button class="info-panel-btn" onclick="closeLocationPanel()">✕</button>
+        </div>
+        <div class="location-panel-body">
+            <div class="location-info">
+                <div class="info-item">
+                    <div class="info-item-label">Latitude</div>
+                    <div class="info-item-value" id="userLat">--</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-item-label">Longitude</div>
+                    <div class="info-item-value" id="userLon">--</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-item-label">Altitude</div>
+                    <div class="info-item-value" id="userAlt">--</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-item-label">Vitesse</div>
+                    <div class="info-item-value" id="userSpeed">--</div>
+                </div>
+                <div class="location-accuracy">
+                    <div class="info-item-label">Précision</div>
+                    <div class="info-item-value" id="userAccuracy">--</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-left">
+            <button class="footer-logo-btn" onclick="showAboutModal()">
+                <span>👤</span>
+                <span>À propos du concepteur</span>
+            </button>
+        </div>
+        <div class="footer-center">
+            <span>Projection: <span id="footerProjection">WGS84</span></span>
+            <span class="footer-divider">|</span>
+            <span id="footerCoords">9.3077°N, 2.3158°E</span>
+        </div>
+        <div class="footer-right">
+            <span>© 2026 - Portail Géodésique du Bénin</span>
+        </div>
+    </footer>
+    
+    <!-- About Modal - Style professionnel avec Cambria -->
+    <div class="about-modal" id="aboutModal">
+        <div class="about-content">
+            <div class="about-header">
+                <div class="about-header-content">
+                    <div class="about-avatar">👤</div>
+                    <h2>Géraud Finangnon AÏDOFI</h2>
+                    <p>Étudiant en SIG et Télédétection</p>
+                </div>
+            </div>
+            <div class="about-body">
+                <div class="about-section">
+                    <h3>📋 À propos</h3>
+                    <p>Passionné par la géomatique et l'analyse de l'espace géographique, je consacre mes travaux à la conception de solutions cartographiques innovantes. Ce portail a été développé pour faciliter la consultation et la diffusion des données géodésiques du Bénin, offrant ainsi un accès moderne et intuitif aux informations géospatiales du territoire national.</p>
+                </div>
+                <div class="about-section">
+                    <h3>🎯 Le Projet</h3>
+                    <p><strong>Réseau Géodésique National du Bénin</strong><br><br>
+                    Ce portail représente une plateforme moderne, technique et professionnelle dédiée à la consultation et à la diffusion des bornes géodésiques du Bénin. Elle s'adresse aux techniciens, étudiants et acteurs du domaine de la géomatique, leur permettant d'accéder facilement aux informations géospatiales à travers une interface cartographique interactive et intuitive.</p>
+                </div>
+                <div class="about-section">
+                    <h3>📞 Coordonnées</h3>
+                    <div class="about-contact">
+                        <div class="about-contact-item">
+                            <div class="icon">📧</div>
+                            <div>
+                                <div class="label">Email</div>
+                                <div class="value">geraudadf@gmail.com</div>
+                            </div>
+                        </div>
+                        <div class="about-contact-item">
+                            <div class="icon">📱</div>
+                            <div>
+                                <div class="label">Téléphone</div>
+                                <div class="value">+229 44 25 54 27</div>
+                            </div>
+                        </div>
+                        <div class="about-contact-item">
+                            <div class="icon">💼</div>
+                            <div>
+                                <div class="label">LinkedIn</div>
+                                <div class="value">Géraud Finangnon AÏDOFI</div>
+                            </div>
+                        </div>
+                        <div class="about-contact-item">
+                            <div class="icon">📍</div>
+                            <div>
+                                <div class="label">Localisation</div>
+                                <div class="value">République du Bénin</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <button class="about-close" onclick="closeAboutModal()">Fermer</button>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/ol@v8.2.0/dist/ol.js"></script>
+    <script>
+        // Données des bornes géodésiques
+        const bornesGeodesiques = [
+            { id: 'RGB101', nom: 'RGB101', type: 'BG1', latitude: 6.241075733752071, longitude: 1.629604005947233, x: 348393.0, y: 690051.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB102', nom: 'RGB102', type: 'BG1', latitude: 6.358990513875509, longitude: 2.082751530477678, x: 398553.0, y: 702978.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB103', nom: 'RGB103', type: 'BG1', latitude: 6.382740761527744, longitude: 2.450677352409893, x: 439250.0, y: 705546.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB104', nom: 'RGB104', type: 'BG1', latitude: 6.552806980820429, longitude: 2.654161694417049, x: 461766.0, y: 724327.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB105', nom: 'RGB105', type: 'BG1', latitude: 6.643161925413181, longitude: 1.718572733693263, x: 358349.0, y: 734485.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB106', nom: 'RGB106', type: 'BG1', latitude: 6.804726361007808, longitude: 2.171932363711297, x: 408498.0, y: 752240.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB107', nom: 'RGB107', type: 'BG1', latitude: 6.94081869995031, longitude: 1.67566406682941, x: 353695.0, y: 767411.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB108', nom: 'RGB108', type: 'BG1', latitude: 6.984256213447642, longitude: 2.665714724935659, x: 463076.0, y: 772022.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB109', nom: 'RGB109', type: 'BG1', latitude: 7.18240096965723, longitude: 2.000945099697696, x: 389691.0, y: 794033.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB110', nom: 'RGB110', type: 'BG1', latitude: 7.21955057807979, longitude: 2.387141372455392, x: 432340.0, y: 798065.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB111', nom: 'RGB111', type: 'BG1', latitude: 7.413513930990767, longitude: 2.738559258664651, x: 471150.0, y: 819470.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB112', nom: 'RGB112', type: 'BG1', latitude: 7.495371010720669, longitude: 2.072791292072317, x: 397696.0, y: 828619.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB113', nom: 'RGB113', type: 'BG1', latitude: 7.563806013779666, longitude: 1.699181244762029, x: 356491.0, y: 836291.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB114', nom: 'RGB114', type: 'BG1', latitude: 7.77423685852318, longitude: 2.606661394676518, x: 456631.0, y: 859360.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB115', nom: 'RGB115', type: 'BG1', latitude: 7.893968888681232, longitude: 2.086665430899564, x: 399321.0, y: 872686.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB116', nom: 'RGB116', type: 'BG1', latitude: 7.99242421655662, longitude: 1.65910582763834, x: 352219.0, y: 883701.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB117', nom: 'RGB117', type: 'BG1', latitude: 8.067012183026327, longitude: 2.518224955898012, x: 446917.0, y: 891737.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB118', nom: 'RGB118', type: 'BG1', latitude: 8.214132824671976, longitude: 2.182579227910746, x: 409966.0, y: 908062.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB119', nom: 'RGB119', type: 'BG1', latitude: 8.406934297207101, longitude: 1.896257255157756, x: 378485.0, y: 929457.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB120', nom: 'RGB120', type: 'BG1', latitude: 8.493238024889978, longitude: 2.417256135660435, x: 435861.0, y: 938875.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB121', nom: 'RGB121', type: 'BG1', latitude: 8.778888649982086, longitude: 1.648051366407762, x: 351300.0, y: 970675.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB122', nom: 'RGB122', type: 'BG1', latitude: 8.882301141806678, longitude: 2.60212553614411, x: 456254.0, y: 981863.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB123', nom: 'RGB123', type: 'BG1', latitude: 8.992517141709984, longitude: 1.96243203049488, x: 385948.0, y: 994186.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB124', nom: 'RGB124', type: 'BG1', latitude: 9.202002513614193, longitude: 2.275487944583081, x: 420409.0, y: 1017270.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB125', nom: 'RGB125', type: 'BG1', latitude: 9.244165603141159, longitude: 1.551485641547566, x: 340880.0, y: 1022170.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB126', nom: 'RGB126', type: 'BG1', latitude: 9.356513721925715, longitude: 2.611984083087078, x: 457394.0, y: 1034290.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB127', nom: 'RGB127', type: 'BG1', latitude: 9.498275427793125, longitude: 1.986641327975443, x: 388769.0, y: 1050100.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB128', nom: 'RGB128', type: 'BG1', latitude: 9.563330763917575, longitude: 2.947295563614852, x: 494216.0, y: 1057130.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB129', nom: 'RGB129', type: 'BG1', latitude: 9.708282766800387, longitude: 1.67510525527148, x: 354658.0, y: 1073440.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB130', nom: 'RGB130', type: 'BG1', latitude: 9.768817130442638, longitude: 2.278027780303027, x: 420818.0, y: 1079940.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB131', nom: 'RGB131', type: 'BG1', latitude: 9.854854780771454, longitude: 2.718850886136523, x: 469174.0, y: 1089380.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB132', nom: 'RGB132', type: 'BG1', latitude: 9.933078569421756, longitude: 3.209591767049795, x: 522975.0, y: 1098020.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB133', nom: 'RGB133', type: 'BG1', latitude: 9.99401549729769, longitude: 1.528214024981164, x: 338679.0, y: 1105110.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB134', nom: 'RGB134', type: 'BG1', latitude: 10.17515871935464, longitude: 2.386731686242104, x: 432824.0, y: 1124840.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB135', nom: 'RGB135', type: 'BG1', latitude: 10.229814121794377, longitude: 2.000199566413529, x: 390499.0, y: 1130990.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB136', nom: 'RGB136', type: 'BG1', latitude: 10.173809416230437, longitude: 3.008535943998288, x: 500935.0, y: 1124630.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB137', nom: 'RGB137', type: 'BG1', latitude: 10.320663319846648, longitude: 1.378787094020405, x: 322477.0, y: 1141320.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB138', nom: 'RGB138', type: 'BG1', latitude: 10.288294330416868, longitude: 3.378810553222673, x: 541479.0, y: 1137310.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB139', nom: 'RGB139', type: 'BG1', latitude: 10.416550005264602, longitude: 0.794670727998352, x: 258564.0, y: 1152310.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB140', nom: 'RGB140', type: 'BG1', latitude: 10.484247419764895, longitude: 2.77845026412682, x: 475756.0, y: 1158960.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB141', nom: 'RGB141', type: 'BG1', latitude: 10.57068158375645, longitude: 1.729748255507573, x: 361025.0, y: 1168790.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB143', nom: 'RGB143', type: 'BG1', latitude: 10.731273019212875, longitude: 1.203665835713415, x: 303556.0, y: 1186840.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB144', nom: 'RGB144', type: 'BG1', latitude: 10.715089607939468, longitude: 3.133456180174098, x: 514593.0, y: 1184480.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB145', nom: 'RGB145', type: 'BG1', latitude: 10.824368886436096, longitude: 2.112699836472227, x: 403007.0, y: 1196700.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB146', nom: 'RGB146', type: 'BG1', latitude: 10.815138507893272, longitude: 2.728710933475818, x: 470345.0, y: 1195550.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB147', nom: 'RGB147', type: 'BG1', latitude: 10.945098899909238, longitude: 3.457803544603202, x: 550022.0, y: 1209950.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB148', nom: 'RGB148', type: 'BG1', latitude: 10.901350094729173, longitude: 1.487452641972125, x: 334691.0, y: 1205480.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB149', nom: 'RGB149', type: 'BG1', latitude: 11.040439608646386, longitude: 0.970309758507689, x: 278256.0, y: 1221200.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB150', nom: 'RGB150', type: 'BG1', latitude: 11.06625537771521, longitude: 1.92100422790102, x: 382146.0, y: 1223520.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB151', nom: 'RGB151', type: 'BG1', latitude: 11.147366452657272, longitude: 2.945475952406583, x: 494047.0, y: 1232270.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB152', nom: 'RGB152', type: 'BG1', latitude: 11.245097794510521, longitude: 2.384790655897738, x: 432847.0, y: 1243150.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB153', nom: 'RGB153', type: 'BG1', latitude: 11.409941013723772, longitude: 1.583833827528955, x: 345496.0, y: 1261690.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB154', nom: 'RGB154', type: 'BG1', latitude: 11.444436844299736, longitude: 3.476097897576389, x: 551932.0, y: 1265160.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB155', nom: 'RGB155', type: 'BG1', latitude: 11.478394869118818, longitude: 2.087967319368781, x: 400526.0, y: 1269030.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB156', nom: 'RGB156', type: 'BG1', latitude: 11.563046888901653, longitude: 3.12533995863265, x: 513666.0, y: 1278240.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB157', nom: 'RGB157', type: 'BG1', latitude: 11.548802886278832, longitude: 2.523183457989091, x: 448009.0, y: 1276710.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB159', nom: 'RGB159', type: 'BG1', latitude: 11.789831233545426, longitude: 2.794377783724539, x: 477599.0, y: 1303320.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB160', nom: 'RGB160', type: 'BG1', latitude: 12.204331819836026, longitude: 3.034878652687025, x: 503794.0, y: 1349150.0, methode: 'GPS', source: 'EXTERNE' },
+            { id: 'RGB158', nom: 'RGB158', type: 'RGP', latitude: 11.840150154155831, longitude: 3.35591006145365, methode: 'GPS', source: 'EXTERNE' },
+        ];
+
+        const BENIN_CENTER = [2.3158, 9.3077];
+        const BENIN_ZOOM = 7;
+
+        const map = new ol.Map({
+            target: 'map',
+            layers: [],
+            view: new ol.View({
+                center: ol.proj.fromLonLat(BENIN_CENTER),
+                zoom: BENIN_ZOOM,
+                minZoom: 5,
+                maxZoom: 18
+            })
+        });
+
+        const osmLayer = new ol.layer.Tile({
+            source: new ol.source.OSM(),
+            zIndex: 0
+        });
+        map.addLayer(osmLayer);
+
+        const satelliteLayer = new ol.layer.Tile({
+            source: new ol.source.XYZ({
+                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+            }),
+            visible: false,
+            zIndex: 0
+        });
+        map.addLayer(satelliteLayer);
+
+        const bornesSource = new ol.source.Vector({
+            features: bornesGeodesiques.map(b => {
+                const feature = new ol.Feature({
+                    geometry: new ol.geom.Point(ol.proj.fromLonLat([b.longitude, b.latitude])),
+                    ...b
+                });
+                return feature;
+            })
+        });
+
+        const bornesLayer = new ol.layer.Vector({
+            source: bornesSource,
+            style: new ol.style.Style({
+                image: new ol.style.Circle({
+                    radius: 8,
+                    fill: new ol.style.Fill({ color: '#f59e0b' }),
+                    stroke: new ol.style.Stroke({ color: '#ffffff', width: 2 })
+                })
+            }),
+            zIndex: 1
+        });
+        map.addLayer(bornesLayer);
+
+        const userLocationSource = new ol.source.Vector();
+        const userLocationLayer = new ol.layer.Vector({
+            source: userLocationSource,
+            style: new ol.style.Style({
+                image: new ol.style.Circle({
+                    radius: 10,
+                    fill: new ol.style.Fill({ color: '#3b82f6' }),
+                    stroke: new ol.style.Stroke({ color: '#ffffff', width: 3 })
+                })
+            }),
+            zIndex: 2
+        });
+        map.addLayer(userLocationLayer);
+
+        map.on('pointermove', function(e) {
+            const coords = ol.proj.toLonLat(e.coordinate);
+            document.getElementById('coordsValue').textContent = 
+                coords[1].toFixed(6) + ', ' + coords[0].toFixed(6);
+            updateDynamicProjection(coords[1], coords[0]);
+        });
+
+        map.on('click', function(e) {
+            const features = map.getFeaturesAtPixel(e.pixel, {
+                layerFilter: function(layer) {
+                    return layer === bornesLayer;
+                }
+            });
+            
+            if (features.length > 0) {
+                const feature = features[0];
+                const props = feature.getProperties();
+                showBorneInfo(props);
+            }
+        });
+
+        map.on('pointermove', function(e) {
+            const hit = map.hasFeatureAtPixel(e.pixel, {
+                layerFilter: function(layer) {
+                    return layer === bornesLayer;
+                }
+            });
+            map.getTargetElement().style.cursor = hit ? 'pointer' : '';
+        });
+
+        function updateDynamicProjection(lat, lon) {
+            let utmZone = Math.floor((lon + 180) / 6) + 1;
+            let hemisphere = lat >= 0 ? 'N' : 'S';
+            let region = getRegionName(lat, lon);
+            
+            document.getElementById('projectionValue').textContent = 
+                `WGS84 - UTM Zone ${utmZone}${hemisphere} (${region})`;
+            document.getElementById('footerProjection').textContent = 
+                `WGS84 / UTM ${utmZone}${hemisphere}`;
+            document.getElementById('footerCoords').textContent = 
+                `${Math.abs(lat).toFixed(4)}°${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(4)}°${lon >= 0 ? 'E' : 'W'}`;
+        }
+
+        function getRegionName(lat, lon) {
+            if (lat >= 6 && lat <= 12.5 && lon >= 0.5 && lon <= 4) {
+                return 'Bénin';
+            } else if (lat >= 4 && lat <= 14 && lon >= -5 && lon <= 3) {
+                return 'Afrique de l\'Ouest';
+            } else if (lat >= 35 && lat <= 72 && lon >= -25 && lon <= 45) {
+                return 'Europe';
+            } else if (lat >= 15 && lat <= 55 && lon >= -130 && lon <= -60) {
+                return 'Amérique du Nord';
+            } else if (lat >= -60 && lat <= 15 && lon >= -90 && lon <= -30) {
+                return 'Amérique du Sud';
+            } else if (lat >= -35 && lat <= 40 && lon >= -20 && lon <= 55) {
+                return 'Afrique';
+            } else if (lat >= -50 && lat <= 0 && lon >= 110 && lon <= 180) {
+                return 'Océanie';
+            } else if (lat >= 0 && lat <= 60 && lon >= 60 && lon <= 150) {
+                return 'Asie';
+            } else {
+                return 'Monde';
+            }
+        }
+
+        function toggleLayerPanel() {
+            const panel = document.getElementById('layerPanel');
+            const btn = document.getElementById('showPanelBtn');
+            panel.classList.toggle('active');
+            btn.classList.toggle('hidden');
+        }
+
+        function toggleDropdown(id) {
+            const dropdown = document.getElementById(id);
+            dropdown.classList.toggle('active');
+            document.querySelectorAll('.dropdown-content').forEach(d => {
+                if (d.id !== id) d.classList.remove('active');
+            });
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.dropdown') && !e.target.closest('.action-btn')) {
+                document.querySelectorAll('.dropdown-content').forEach(d => {
+                    d.classList.remove('active');
+                });
+            }
+        });
+
+        function zoomIn() {
+            const view = map.getView();
+            view.animate({ zoom: view.getZoom() + 1, duration: 250 });
+        }
+
+        function zoomOut() {
+            const view = map.getView();
+            view.animate({ zoom: view.getZoom() - 1, duration: 250 });
+        }
+
+        function resetView() {
+            map.getView().animate({
+                center: ol.proj.fromLonLat(BENIN_CENTER),
+                zoom: BENIN_ZOOM,
+                duration: 1000
+            });
+        }
+
+        function toggleLayer() {
+            bornesLayer.setVisible(document.getElementById('layerToggle').checked);
+        }
+
+        function setBasemap(type) {
+            document.getElementById('osmBtn').classList.remove('active');
+            document.getElementById('satBtn').classList.remove('active');
+            
+            if (type === 'osm') {
+                osmLayer.setVisible(true);
+                satelliteLayer.setVisible(false);
+                document.getElementById('osmBtn').classList.add('active');
+            } else {
+                osmLayer.setVisible(false);
+                satelliteLayer.setVisible(true);
+                document.getElementById('satBtn').classList.add('active');
+            }
+        }
+
+        function searchBornes() {
+            const query = document.getElementById('searchInput').value.toLowerCase().trim();
+            const resultsDiv = document.getElementById('searchResults');
+            
+            if (query.length < 1) {
+                resultsDiv.classList.remove('active');
+                return;
+            }
+            
+            const results = bornesGeodesiques.filter(b => 
+                b.nom.toLowerCase().includes(query) || 
+                b.id.toLowerCase().includes(query)
+            ).slice(0, 10);
+            
+            if (results.length > 0) {
+                resultsDiv.innerHTML = results.map(b => `
+                    <div class="search-item" onclick="zoomToBorne('${b.id}')">
+                        <span class="borne-icon">📍</span>
+                        <div class="search-item-info">
+                            <div class="search-item-name">${b.nom}</div>
+                            <div class="search-item-coords">Lat: ${b.latitude.toFixed(4)}, Lon: ${b.longitude.toFixed(4)}</div>
+                        </div>
+                        <span class="badge">${b.type}</span>
+                    </div>
+                `).join('');
+                resultsDiv.classList.add('active');
+            } else {
+                resultsDiv.innerHTML = '<div class="search-item" style="justify-content:center;color:#94a3b8">Aucun résultat</div>';
+                resultsDiv.classList.add('active');
+            }
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.search-box')) {
+                document.getElementById('searchResults').classList.remove('active');
+            }
+        });
+
+        function zoomToBorne(id) {
+            const borne = bornesGeodesiques.find(b => b.id === id);
+            if (borne) {
+                map.getView().animate({
+                    center: ol.proj.fromLonLat([borne.longitude, borne.latitude]),
+                    zoom: 14,
+                    duration: 1000
+                });
+                showBorneInfo(borne);
+                document.getElementById('searchInput').value = '';
+                document.getElementById('searchResults').classList.remove('active');
+            }
+        }
+
+        function showBorneInfo(props) {
+            document.getElementById('infoTitle').textContent = props.nom;
+            document.getElementById('infoType').textContent = props.type;
+            document.getElementById('infoContent').innerHTML = `
+                <div class="info-item">
+                    <div class="info-item-label">Latitude</div>
+                    <div class="info-item-value">${props.latitude.toFixed(6)}</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-item-label">Longitude</div>
+                    <div class="info-item-value">${props.longitude.toFixed(6)}</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-item-label">X (UTM)</div>
+                    <div class="info-item-value">${props.x || '-'}</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-item-label">Y (UTM)</div>
+                    <div class="info-item-value">${props.y || '-'}</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-item-label">Méthode</div>
+                    <div class="info-item-value">${props.methode}</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-item-label">Source</div>
+                    <div class="info-item-value">${props.source}</div>
+                </div>
+            `;
+            document.getElementById('infoPanel').classList.add('active');
+            document.getElementById('infoPanel').classList.remove('minimized');
+            document.getElementById('infoPanelBody').style.display = 'block';
+        }
+
+        function minimizeInfoPanel() {
+            const panel = document.getElementById('infoPanel');
+            const body = document.getElementById('infoPanelBody');
+            panel.classList.toggle('minimized');
+            body.style.display = body.style.display === 'none' ? 'block' : 'none';
+        }
+
+        function closeInfoPanel() {
+            document.getElementById('infoPanel').classList.remove('active');
+        }
+
+        function getUserLocation() {
+            const btn = document.getElementById('locationBtn');
+            
+            if (navigator.geolocation) {
+                btn.classList.add('active');
+                btn.innerHTML = '⏳';
+                
+                navigator.geolocation.getCurrentPosition(
+                    function(position) {
+                        const lat = position.coords.latitude;
+                        const lon = position.coords.longitude;
+                        const accuracy = position.coords.accuracy;
+                        const altitude = position.coords.altitude;
+                        const speed = position.coords.speed;
+                        
+                        userLocationSource.clear();
+                        const userFeature = new ol.Feature({
+                            geometry: new ol.geom.Point(ol.proj.fromLonLat([lon, lat]))
+                        });
+                        userLocationSource.addFeature(userFeature);
+                        
+                        map.getView().animate({
+                            center: ol.proj.fromLonLat([lon, lat]),
+                            zoom: 14,
+                            duration: 1000
+                        });
+                        
+                        document.getElementById('userLat').textContent = lat.toFixed(6);
+                        document.getElementById('userLon').textContent = lon.toFixed(6);
+                        document.getElementById('userAlt').textContent = altitude ? altitude.toFixed(1) + ' m' : 'N/A';
+                        document.getElementById('userSpeed').textContent = speed ? (speed * 3.6).toFixed(1) + ' km/h' : 'N/A';
+                        document.getElementById('userAccuracy').textContent = accuracy.toFixed(0) + ' m';
+                        
+                        document.getElementById('locationPanel').classList.add('active');
+                        
+                        btn.classList.remove('active');
+                        btn.innerHTML = '📍';
+                        
+                        updateDynamicProjection(lat, lon);
+                    },
+                    function(error) {
+                        alert('Erreur de géolocalisation: ' + error.message);
+                        btn.classList.remove('active');
+                        btn.innerHTML = '📍';
+                    },
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 0
+                    }
+                );
+            } else {
+                alert('La géolocalisation n\'est pas supportée par votre navigateur.');
+            }
+        }
+
+        function closeLocationPanel() {
+            document.getElementById('locationPanel').classList.remove('active');
+        }
+
+        function showAboutModal() {
+            document.getElementById('aboutModal').classList.add('active');
+        }
+
+        function closeAboutModal() {
+            document.getElementById('aboutModal').classList.remove('active');
+        }
+
+        document.getElementById('aboutModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeAboutModal();
+            }
+        });
+
+        function downloadGeoJSON() {
+            const geojson = {
+                type: 'FeatureCollection',
+                features: bornesGeodesiques.map(b => ({
+                    type: 'Feature',
+                    properties: { id: b.id, nom: b.nom, type: b.type, methode: b.methode, source: b.source, x: b.x, y: b.y },
+                    geometry: { type: 'Point', coordinates: [b.longitude, b.latitude] }
+                }))
+            };
+            const blob = new Blob([JSON.stringify(geojson, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'bornes_geodesiques_benin.geojson';
+            a.click();
+            URL.revokeObjectURL(url);
+            closeDropdowns();
+        }
+
+        function downloadCSV() {
+            const headers = ['ID,Nom,Type,Latitude,Longitude,X,Y,Methode,Source'];
+            const rows = bornesGeodesiques.map(b => `${b.id},${b.nom},${b.type},${b.latitude},${b.longitude},${b.x || ''},${b.y || ''},${b.methode},${b.source}`);
+            const csvContent = headers.concat(rows).join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'bornes_geodesiques_benin.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+            closeDropdowns();
+        }
+
+        function downloadSHP() {
+            const shpData = {
+                type: 'FeatureCollection',
+                name: 'bornes_geodesiques_benin',
+                crs: { type: 'name', properties: { name: 'urn:ogc:def:crs:EPSG::4326' } },
+                features: bornesGeodesiques.map(b => ({
+                    type: 'Feature',
+                    properties: { id: b.id, nom: b.nom, type: b.type, methode: b.methode, source: b.source, x: b.x, y: b.y, latitude: b.latitude, longitude: b.longitude },
+                    geometry: { type: 'Point', coordinates: [b.longitude, b.latitude] }
+                }))
+            };
+            const blob = new Blob([JSON.stringify(shpData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'bornes_geodesiques_benin_shp.geojson';
+            a.click();
+            URL.revokeObjectURL(url);
+            alert('Fichier téléchargé! Importez-le dans QGIS pour convertir en Shapefile (.shp)');
+            closeDropdowns();
+        }
+
+        function closeDropdowns() {
+            document.querySelectorAll('.dropdown-content').forEach(d => {
+                d.classList.remove('active');
+            });
+        }
+
+        function printMap() {
+            map.once('rendercomplete', function() {
+                const mapCanvas = document.createElement('canvas');
+                const size = map.getSize();
+                mapCanvas.width = size[0];
+                mapCanvas.height = size[1];
+                const mapContext = mapCanvas.getContext('2d');
+                
+                document.querySelectorAll('.ol-layer canvas').forEach(canvas => {
+                    if (canvas.width > 0) {
+                        mapContext.drawImage(canvas, 0, 0);
+                    }
+                });
+                
+                const printWindow = window.open('', '_blank');
+                printWindow.document.write(`
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                        <title>Réseau Géodésique National du Bénin</title>
+                        <style>
+                            @page { size: A4 landscape; margin: 10mm; }
+                            body { margin: 0; font-family: Arial, sans-serif; }
+                            .header { background: linear-gradient(135deg, #1e3a5f, #2563eb); color: white; padding: 15px; text-align: center; }
+                            .header h1 { margin: 0; font-size: 20px; }
+                            .header p { margin: 5px 0 0 0; font-size: 12px; opacity: 0.9; }
+                            .map-container { text-align: center; padding: 10px; }
+                            .map-container img { max-width: 100%; border: 2px solid #1e3a5f; }
+                            .legend { background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px; margin: 10px; border-radius: 8px; }
+                            .legend h3 { margin: 0 0 8px 0; font-size: 12px; color: #1e3a5f; }
+                            .legend-item { display: flex; align-items: center; gap: 8px; font-size: 11px; margin: 5px 0; }
+                            .legend-dot { width: 12px; height: 12px; border-radius: 50%; background: #f59e0b; }
+                            .info { display: flex; justify-content: space-between; padding: 8px 15px; background: #f1f5f9; font-size: 10px; }
+                            .footer { background: #1e3a5f; color: white; padding: 8px; text-align: center; font-size: 10px; }
+                        </style>
+                    </head>
+                    <body>
+                        <div class="header">
+                            <h1>RÉSEAU GÉODÉSIQUE NATIONAL DU BÉNIN</h1>
+                            <p>Portail de Consultation et de Diffusion des Bornes Géodésiques</p>
+                        </div>
+                        <div class="map-container">
+                            <img src="${mapCanvas.toDataURL('image/png')}" alt="Carte des bornes géodésiques">
+                        </div>
+                        <div class="legend">
+                            <h3>LÉGENDE</h3>
+                            <div class="legend-item">
+                                <div class="legend-dot"></div>
+                                <span>Bornes Géodésiques</span>
+                            </div>
+                        </div>
+                        <div class="info">
+                            <span>Projection: WGS84 / EPSG:4326</span>
+                            <span>Date: ${new Date().toLocaleDateString('fr-FR')}</span>
+                        </div>
+                        <div class="footer">
+                            © 2026 - Portail Géodésique du Bénin | Conçu par Géraud Finangnon AÏDOFI
+                        </div>
+                    </body>
+                    </html>
+                `);
+                printWindow.document.close();
+                setTimeout(() => printWindow.print(), 500);
+            });
+            map.renderSync();
+        }
+    </script>
+</body>
+</html>
